@@ -104,9 +104,3 @@ ACCOUNTS = {
         "require_published_time": False,
     },
 }
-
-# Keep legacy mapping for morning.py / evening.py backward compat
-LEGACY_SESSION_MAP = {
-    "科技": {"account": "科技商业", "sources_key": "sources"},
-    "商业": {"account": "科技商业", "sources_key": "biz_sources"},
-}

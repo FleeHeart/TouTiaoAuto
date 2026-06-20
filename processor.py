@@ -476,22 +476,3 @@ def generate_article_bundle(items: List[Dict], account: str = "科技商业") ->
         "checklist": split["checklist"],
         "sources": build_source_appendix(current_items),
     }
-
-
-def generate_draft(items: List[Dict], topic_label: str) -> str:
-    if not config.API_KEY:
-        return "【错误】未配置 API_KEY，请先运行 set_key.bat 设置。"
-    try:
-        legacy = getattr(config, "LEGACY_SESSION_MAP", {}).get(topic_label, {})
-        account = legacy.get("account", "科技商业")
-        bundle = generate_article_bundle(items, account)
-        return (
-            bundle["final"]
-            + "\n\n---\n\n# 审查与修订意见\n\n"
-            + bundle.get("revision_notes", "")
-            + "\n\n---\n\n# 发布前自检清单\n\n"
-            + bundle["checklist"]
-        )
-    except Exception as e:
-        logger.error(f"LLM 生成失败: {e}")
-        return f"【错误】LLM 生成失败: {e}"

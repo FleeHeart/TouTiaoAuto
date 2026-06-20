@@ -44,7 +44,6 @@ echo.
 echo  下一步：
 echo   1. 双击 set_key.bat 配置 API Key
 echo   2. 编辑 .env 填写 FEISHU_WEBHOOK
-echo   3. 双击 run_interactive.bat 测试运行
-echo   4. 右键管理员运行 scheduler_setup.ps1 注册定时任务
+echo   3. 双击 run.bat 打开可视化界面
 echo ========================================
 pause

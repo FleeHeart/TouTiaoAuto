@@ -24,8 +24,7 @@ TouTiaoAuto 是一个面向今日头条图文创作的本地辅助工具。支�
 
 ```text
 TouTiaoAuto/
-├── nicegui_app.py        # NiceGUI 可视化主程序（3 账号切换）
-├── gui.py                # Tkinter 旧版桌面界面
+├── nicegui_app.py        # NiceGUI 可视化主程序（唯一入口）
 ├── processor.py          # 文章生成与二次审校（3 套人设+写作规范）
 ├── image_prompt.py       # 封面与配图建议生成（3 套视觉风格）
 ├── fetcher.py            # RSS 新闻抓取（通用化，按账号配置动态抓取）
@@ -33,11 +32,15 @@ TouTiaoAuto/
 ├── deduper.py            # 去重与排序
 ├── notifier.py           # 飞书推送与本地保存
 ├── config.py             # 环境变量配置 + ACCOUNTS 账号定义
-├── morning.py            # 命令行版早间科技（兼容）
-├── evening.py            # 命令行版傍晚商业（兼容）
+├── run.py                # CLI 入口（自动打开浏览器）
+├── run.bat               # 一键启动入口（双击运行）
+├── setup.bat             # 初始化安装
+├── set_key.bat           # API Key 快速配置
+├── update_key.py         # API Key 配置工具
 ├── requirements.txt      # Python 依赖
 ├── .env.template         # 配置模板
-└── run_nicegui.bat       # NiceGUI 启动脚本
+├── scheduler_setup.ps1   # 已废弃，保留参考
+└── venv/                 # 虚拟环境
 ```
 
 ## 安装
@@ -67,23 +70,19 @@ AUTHOR_STYLE=身份：理工务实型创作者。语气：理性克制、精简�
 
 ## 启动
 
-双击：
+运行（双击）：
 
 ```bat
-run_nicegui.bat
+run.bat
 ```
 
-或手动运行：
+然后打开 http://127.0.0.1:8088
+
+或手动：
 
 ```bat
 call venv\Scripts\activate.bat
 python nicegui_app.py
-```
-
-然后打开：
-
-```text
-http://127.0.0.1:8088
 ```
 
 ## 使用流程
