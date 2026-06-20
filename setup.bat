@@ -1,49 +1,45 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+echo.
 echo ========================================
-echo    TouTiaoAuto - 初始化安装
+echo    TouTiaoAuto - Initial Setup
 echo ========================================
 echo.
-
-echo [1/4] 创建虚拟环境...
+echo [1/4] Creating virtual environment...
 python -m venv venv
 if %errorlevel% neq 0 (
-    echo 请先安装 Python 3.10+
+    echo Please install Python 3.10+ first
     pause
     exit /b 1
 )
-echo  完成
-
-echo [2/4] 安装依赖...
+echo  Done
+echo [2/4] Installing dependencies...
 call venv\Scripts\pip install -r requirements.txt
 if %errorlevel% neq 0 (
-    echo 安装失败，请检查网络
+    echo Install failed, check network
     pause
     exit /b 1
 )
-echo  完成
-
-echo [3/4] 创建配置文件...
+echo  Done
+echo [3/4] Creating config file...
 if not exist .env (
     copy .env.template .env
-    echo  已创建 .env，请用 set_key.bat 配置 API Key 和飞书 Webhook
+    echo  Created .env - use set_key.bat to configure API Key
 ) else (
-    echo  .env 已存在，跳过
+    echo  .env exists, skipping
 )
-echo  完成
-
-echo [4/4] 创建 output 目录...
+echo  Done
+echo [4/4] Creating output directory...
 if not exist output mkdir output
-echo  完成
-
+echo  Done
 echo.
 echo ========================================
-echo  安装完成！
+echo  Setup complete!
 echo.
-echo  下一步：
-echo   1. 双击 set_key.bat 配置 API Key
-echo   2. 编辑 .env 填写 FEISHU_WEBHOOK
-echo   3. 双击 run.bat 打开可视化界面
+echo  Next steps:
+echo   1. Run set_key.bat to configure API Key
+echo   2. Edit .env to set FEISHU_WEBHOOK
+echo   3. Double-click run.bat to start
 echo ========================================
 pause
