@@ -25,7 +25,11 @@ def _entry_datetime(entry) -> str:
 def fetch_rss(feed_url: str, source_name: str, max_items: int = 20) -> List[Dict]:
     items = []
     try:
-        resp = requests.get(feed_url, headers={"User-Agent": USER_AGENT}, timeout=12)
+        resp = requests.get(
+            feed_url,
+            headers={"User-Agent": USER_AGENT},
+            timeout=20,
+        )
         resp.raise_for_status()
         feed = feedparser.parse(resp.content)
         for entry in feed.entries[:max_items]:

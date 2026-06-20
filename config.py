@@ -48,15 +48,15 @@ TECH_SOURCES = {
     },
     "huxiu": {
         "type": "rss",
-        "url": "https://www.huxiu.com/rss/0.xml",
+        "url": "https://feedx.net/rss/huxiu.xml",
     },
-    "pingwest": {
+    "tmtpost": {
         "type": "rss",
-        "url": "https://www.pingwest.com/feed",
+        "url": "https://www.tmtpost.com/rss",
     },
-    "jiqizhixin": {
+    "sspai": {
         "type": "rss",
-        "url": "https://www.jiqizhixin.com/rss",
+        "url": "https://sspai.com/feed",
     },
     "hackernews": {
         "type": "rss",
@@ -77,20 +77,16 @@ BIZ_SOURCES = {
         "type": "rss",
         "url": "https://www.chinanews.com.cn/rss/finance.xml",
     },
-    "yicai": {
+    "wallstreetcn": {
         "type": "rss",
-        "url": "https://www.yicai.com/feed",
+        "url": "https://dedicated.wallstreetcn.com/rss.xml",
     },
-    "caixin": {
+    "thepaper": {
         "type": "rss",
-        "url": "https://www.caixin.com/feed",
+        "url": "https://plink.anyfeeder.com/thepaper",
     },
-    "reuters_cn": {
+    "jiemian": {
         "type": "rss",
-        "url": "https://cn.reuters.com/rss",
-    },
-    "latepost": {
-        "type": "rss",
-        "url": "https://www.latepost.com/feed",
+        "url": "https://plink.anyfeeder.com/jiemian/news",
     },
 }

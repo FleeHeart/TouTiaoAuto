@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -79,108 +80,318 @@ def split_log_line(text):
     return f"[{datetime.now().strftime('%H:%M:%S')}] {text}"
 
 
+def _break_fields(text: str) -> str:
+    lines = text.split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        if i > 0 and line.startswith("**") and not lines[i - 1].strip() == "":
+            out.append("")
+        out.append(line)
+    return "\n".join(out)
+
+
+def extract_image_note(content: str) -> str | None:
+    m = re.search(r'\*\*图片说明\*\*[：:]\s*(.+?)(?:\n\s*\n|\n\*\*|\n---|\Z)', content, re.DOTALL)
+    if m:
+        return m.group(1).strip()
+    return None
+
+
+def parse_image_sections(text: str):
+    if not text or text.startswith("【错误】"):
+        return [{"title": "封面与配图", "content": text}]
+    blocks = re.split(r"\n---+\n", text)
+    results = []
+    for block in blocks:
+        block = block.strip()
+        if not block or block == "---":
+            continue
+        if block.startswith("## 文中配图"):
+            sub_blocks = re.split(r"(?=🖼️)", block)
+            for sub in sub_blocks:
+                sub = sub.strip()
+                if not sub or sub == "## 文中配图":
+                    continue
+                if sub.startswith("🖼️"):
+                    m = re.match(r"🖼️\s+(.+?)(?:\n|$)", sub)
+                    title = "文中配图 — " + m.group(1).strip() if m else "文中配图"
+                    results.append({"title": title, "content": _break_fields(sub)})
+                else:
+                    results.append({"title": "文中配图", "content": _break_fields(sub)})
+        else:
+            title_match = re.match(r"##\s+(.+?)(?:\n|$)", block)
+            title = title_match.group(1).strip() if title_match else "配图"
+            results.append({"title": title, "content": _break_fields(block)})
+    return results if results else [{"title": "封面与配图", "content": text}]
+
+
+def make_copy_button(source, label="复制", text=None):
+    def do_copy():
+        t = text if text is not None else (source.content if hasattr(source, 'content') else source.value)
+        if t:
+            ui.clipboard.write(t)
+        else:
+            ui.notify("无内容可复制", type="warning")
+    btn = ui.button(label, icon="content_copy", on_click=do_copy)
+    btn.props("flat dense size=sm")
+    btn.classes("copy-btn")
+    return btn
+
+
 cfg = read_env()
 state = {"running": False, "output_dir": None}
 
 ui.add_head_html("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap');
 :root {
-  --page: #080b14;
-  --panel: rgba(19, 25, 42, 0.72);
-  --panel-strong: rgba(28, 36, 61, 0.82);
-  --line: rgba(162, 179, 255, 0.18);
-  --text: #edf3ff;
-  --muted: #9da9c4;
-  --cyan: #2ee8ff;
-  --violet: #a855f7;
+  --bg-base: #0c1024;
+  --bg-surface: #151d38;
+  --bg-raised: #1d2748;
+  --border-base: #28304d;
+  --border-light: #1e2642;
+  --text-primary: #e4e9ff;
+  --text-secondary: #8b95b8;
+  --text-muted: #5a6590;
+  --accent: #7c5cfc;
+  --accent-hover: #9371ff;
+  --accent-subtle: rgba(124,92,252,0.12);
+  --green: #34d399;
+  --red: #f87171;
+  --cyan: #22d3ee;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
 }
-body {
-  font-family: Inter, "Microsoft YaHei UI", sans-serif;
-  background:
-    radial-gradient(circle at 12% 8%, rgba(168,85,247,.28), transparent 30%),
-    radial-gradient(circle at 88% 0%, rgba(34,211,238,.22), transparent 34%),
-    linear-gradient(135deg, #070912 0%, #10162a 48%, #08111f 100%);
-  color: var(--text);
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  width: 100%;
+  overflow-x: hidden;
+  font-family: Inter, "Microsoft YaHei UI", system-ui, sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
-.glass {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 24px 80px rgba(0,0,0,.35);
-  backdrop-filter: blur(18px);
-  border-radius: 8px;
+.page-wrap { width: 100%; max-width: 1400px; padding: 16px 24px; margin: 0 auto; }
+
+/* Toolbar */
+.toolbar-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-md);
 }
-.result-box {
-  min-height: 570px;
-  max-height: 72vh;
-  overflow: auto;
-  background: rgba(7,10,20,.64);
-  border: 1px solid rgba(162,179,255,.16);
-  border-radius: 8px;
-  padding: 18px;
+.toolbar-bar .q-radio__label,
+.toolbar-bar .q-checkbox__label { color: var(--text-primary) !important; font-size: 14px; }
+
+/* Tab card */
+.tab-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
-.dense-box {
-  min-height: 600px;
-  max-height: 74vh;
-  overflow: auto;
-  background: rgba(7,10,20,.64);
-  border: 1px solid rgba(162,179,255,.16);
-  border-radius: 8px;
-  padding: 14px;
-}
-.q-field__control, .q-textarea .q-field__control {
-  background: rgba(9,13,26,.72) !important;
-}
-.q-field__native, .q-field__label, .q-checkbox__label, .q-radio__label {
-  color: #edf3ff !important;
-}
-.q-tab { color: #aeb8d4; }
-.q-tab--active { color: #ffffff; }
-.accent-button {
-  background: linear-gradient(135deg, var(--violet), var(--cyan)) !important;
-  color: #07111f !important;
-  font-weight: 800 !important;
-}
-.top-shell {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-.toolbar-card {
-  background: rgba(14, 19, 34, .72);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(18px);
-  border-radius: 8px;
-  box-shadow: 0 18px 60px rgba(0,0,0,.24);
-}
-.config-dialog {
-  width: min(760px, 92vw);
-  max-height: 86vh;
-  overflow: auto;
-  background: rgba(16, 22, 38, .94);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(20px);
-  border-radius: 8px;
-}
-.compare-title {
-  color: #f8fbff;
+
+/* Tabs */
+.q-tab {
+  color: var(--text-secondary) !important;
+  text-transform: none;
+  font-weight: 500;
   letter-spacing: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  transition: color 0.15s, background 0.15s;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
+.q-tab:hover { color: var(--text-primary) !important; background: var(--accent-subtle); }
+.q-tab--active { color: #fff !important; background: var(--accent-subtle); }
+.q-tab--active .q-tab__indicator {
+  background: var(--accent);
+  height: 2px;
+}
+
+/* Tab panels */
+.q-tab-panel { padding: 16px 0; }
+
+/* Result markdown boxes */
+.result-box {
+  width: 100%;
+  min-height: 260px;
+  max-height: 60vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #0a0e1e;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  font-size: 14px;
+}
+.result-box::-webkit-scrollbar { width: 5px; }
+.result-box::-webkit-scrollbar-track { background: transparent; }
+.result-box::-webkit-scrollbar-thumb { background: var(--border-base); border-radius: 4px; }
+.result-box pre, .result-box code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-width: 100%;
+  font-size: 13px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.result-box img { max-width: 100%; height: auto; border-radius: 4px; }
+.result-box p, .result-box li { max-width: 100%; }
+.result-box p { margin: 0.15em 0; }
+.result-box h1, .result-box h2, .result-box h3, .result-box h4 { margin: 0.6em 0 0.2em 0; }
+
 .compare-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
+  gap: 20px;
+  width: 100%;
 }
 @media (max-width: 960px) {
-  .compare-grid {
-    grid-template-columns: 1fr;
-  }
+  .compare-grid { grid-template-columns: 1fr; }
 }
-.muted {
-  color: var(--muted);
+
+/* Image prompt cards */
+.image-card {
+  background: #0a0e1e;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  font-size: 14px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  transition: border-color 0.15s;
 }
-a { color: #67e8f9; }
+.image-card:hover { border-color: var(--border-base); }
+.image-card pre, .image-card code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-width: 100%;
+  font-size: 13px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+/* Copy button */
+.copy-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-base) !important;
+  border-radius: 6px !important;
+  padding: 2px 10px !important;
+  font-size: 12px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  transition: background 0.12s, color 0.12s, border-color 0.12s !important;
+}
+.copy-btn:hover {
+  background: var(--accent-subtle) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+.copy-btn .q-btn__content { gap: 3px; }
+
+/* Log textarea */
+.log-textarea {
+  width: 100%;
+  font-family: "JetBrains Mono", "Cascadia Code", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.log-textarea .q-field__control { background: #0a0e1e !important; border: 1px solid var(--border-light) !important; border-radius: var(--radius-sm) !important; }
+.log-textarea .q-field__native { color: var(--text-secondary) !important; }
+
+/* Config dialog */
+.config-dialog {
+  width: min(640px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+/* Quasar overrides */
+.q-field__control, .q-textarea .q-field__control {
+  background: #0a0e1e !important;
+  border-radius: var(--radius-sm) !important;
+}
+.q-field__native, .q-field__label, .q-checkbox__label, .q-radio__label {
+  color: var(--text-primary) !important;
+}
+.q-field__label { font-size: 13px !important; }
+.q-checkbox, .q-radio { margin: 0; }
+.q-checkbox__svg, .q-radio__svg { color: var(--accent); }
+.q-btn--outline { border-color: var(--border-base) !important; color: var(--text-secondary) !important; }
+.q-btn--outline:hover { border-color: var(--accent) !important; color: var(--accent) !important; }
+.q-btn--standard .q-btn__content { gap: 4px; }
+.q-btn--standard:not(.accent-btn) { color: var(--text-secondary); }
+.q-card { box-shadow: none !important; background: transparent !important; }
+.q-badge { font-weight: 600; letter-spacing: 0; }
+.q-tabs__content { gap: 2px; }
+
+/* Accent button */
+.accent-btn {
+  background: var(--accent) !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  border-radius: var(--radius-sm) !important;
+  transition: background 0.12s, transform 0.1s !important;
+  min-height: 36px !important;
+  padding: 0 20px !important;
+}
+.accent-btn:hover { background: var(--accent-hover) !important; }
+.accent-btn:active { transform: scale(0.97); }
+.accent-btn[disabled] { opacity: 0.4; pointer-events: none; }
+
+/* Status badge */
+.status-badge { font-size: 12px; padding: 3px 12px; border-radius: 20px; font-weight: 600; }
+
+/* Links */
+a { color: var(--accent); transition: color 0.12s; }
+.text-secondary { color: var(--text-secondary); }
+.bg-accent-subtle { background: var(--accent-subtle); }
+a:hover { color: var(--accent-hover); }
+
+/* Spinner */
+.q-spinner { color: var(--accent) !important; }
+
+/* NiceGUI dialog backdrop */
+.q-dialog__backdrop { background: rgba(0,0,0,0.55) !important; }
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .page-wrap { padding: 10px 12px; }
+  .result-box { min-height: 180px; font-size: 13px; }
+  .toolbar-bar { flex-direction: column; align-items: stretch; }
+}
 </style>
 """)
 
@@ -240,10 +451,14 @@ async def start_generation():
     run_button.disable()
     spinner.visible = True
     status_badge.text = "生成中"
-    status_badge.classes("bg-cyan-5 text-black")
+    status_badge.props('color="cyan-5" text-color="black"')
     log_area.value = ""
-    for box in [draft_md, final_md, compare_draft_md, compare_final_md, revision_md, checklist_md, image_md, sources_md]:
+
+    for box in [draft_md, final_md, compare_draft_md, compare_final_md,
+                revision_md, checklist_md, sources_md]:
         box.content = ""
+
+    image_sections_container.clear()
 
     options = {
         "topic": topic.value,
@@ -261,8 +476,26 @@ async def start_generation():
         revision_md.content = bundle.get("revision_notes", "")
         checklist_md.content = bundle["checklist"]
         sources_md.content = bundle.get("sources", "")
-        image_md.content = result["image_prompts"] or "未生成封面与配图建议。"
         state["output_dir"] = str(result["out_dir"])
+
+        ip = result["image_prompts"]
+        log(f"配图原始内容: {repr(ip[:100]) if ip else '空字符串'}")
+        ip = ip or "未生成封面与配图建议。"
+        sections = parse_image_sections(ip)
+        image_sections_container.clear()
+        for sec in sections:
+            with image_sections_container:
+                note = extract_image_note(sec["content"])
+                card = ui.card().classes("w-full image-card gap-2")
+                with card:
+                    ui.markdown(sec["content"]).classes("w-full")
+                    if note:
+                        with ui.element("div").classes("w-full bg-accent-subtle q-px-sm q-py-xs"):
+                            ui.label("📝 " + note).classes("text-sm")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label(sec["title"]).classes("text-sm font-bold")
+                        make_copy_button(None, "复制这段", text=sec["content"])
+
         log(f"抓取并去重后 {result['items_count']} 条")
         log(f"已保存到：{result['out_dir']}")
         if result["feishu_result"] is True:
@@ -270,11 +503,11 @@ async def start_generation():
         elif result["feishu_result"] is False:
             log("飞书未推送成功，已保存本地")
         status_badge.text = "完成"
-        status_badge.classes("bg-green-5 text-black")
+        status_badge.props('color="green-5" text-color="black"')
         ui.notify("生成完成", type="positive")
     except Exception as exc:
         status_badge.text = "失败"
-        status_badge.classes("bg-red-5 text-white")
+        status_badge.props('color="red-5" text-color="white"')
         log(f"错误：{exc}")
         ui.notify(str(exc), type="negative")
     finally:
@@ -294,7 +527,7 @@ with ui.dialog() as config_dialog:
         with ui.row().classes("w-full items-center justify-between"):
             with ui.column().classes("gap-0"):
                 ui.label("系统配置").classes("text-xl font-extrabold")
-                ui.label("密钥、模型、事实审校和作者风格").classes("text-sm muted")
+                ui.label("密钥、模型、事实审校和作者风格").classes("text-sm text-secondary")
             ui.button(icon="close", on_click=config_dialog.close).props("flat round")
         with ui.grid(columns=2).classes("w-full gap-4"):
             api_key = ui.input("API Key", value=cfg.get("API_KEY", ""), password=True, password_toggle_button=True).classes("w-full")
@@ -308,20 +541,21 @@ with ui.dialog() as config_dialog:
         author_style = ui.textarea("作者风格", value=cfg.get("AUTHOR_STYLE", "")).classes("w-full").props("rows=8")
         with ui.row().classes("w-full justify-end gap-2"):
             ui.button("取消", on_click=config_dialog.close).props("outline")
-            ui.button("保存配置", on_click=lambda: (save_config(True), config_dialog.close())).classes("accent-button")
+            ui.button("保存配置", on_click=lambda: (save_config(True), config_dialog.close())).classes("accent-btn")
 
-with ui.column().classes("w-full min-h-screen p-5 gap-4"):
-    with ui.column().classes("top-shell gap-3"):
+
+with ui.column().classes("page-wrap gap-4"):
+    with ui.column().classes("sticky top-0 z-10 gap-3"):
         with ui.row().classes("w-full items-center justify-between"):
             with ui.column().classes("gap-0"):
                 ui.label("TouTiaoAuto").classes("text-3xl font-extrabold tracking-wide")
-                ui.label("事实核验、时效过滤、分版输出的本地创作台").classes("text-sm text-blue-grey-2")
+                ui.label("事实核验 · 时效过滤 · 分版输出").classes("text-sm text-secondary")
             with ui.row().classes("items-center gap-3"):
-                status_badge = ui.badge("就绪").classes("bg-blue-grey-7 text-white px-3 py-2")
+                status_badge = ui.badge("就绪", color="grey-7")
                 spinner = ui.spinner("dots", size="lg", color="cyan")
                 spinner.visible = False
 
-        with ui.row().classes("toolbar-card w-full items-center justify-between p-3 gap-4"):
+        with ui.row().classes("toolbar-bar w-full items-center justify-between p-3 gap-4"):
             with ui.row().classes("items-center gap-5"):
                 topic = ui.radio(["科技", "商业"], value="科技").props("inline dense")
                 make_images = ui.checkbox("封面与配图建议", value=True)
@@ -329,9 +563,9 @@ with ui.column().classes("w-full min-h-screen p-5 gap-4"):
             with ui.row().classes("items-center gap-2"):
                 ui.button("配置", icon="settings", on_click=config_dialog.open).props("outline")
                 ui.button("输出文件夹", icon="folder_open", on_click=open_output_dir).props("outline")
-                run_button = ui.button("开始生成", icon="play_arrow", on_click=start_generation).classes("accent-button")
+                run_button = ui.button("开始生成", icon="play_arrow", on_click=start_generation).classes("accent-btn")
 
-    with ui.card().classes("glass w-full p-0 overflow-hidden"):
+    with ui.card().classes("tab-card w-full"):
         with ui.tabs().classes("w-full") as tabs:
             tab_compare = ui.tab("初稿 vs 终版")
             tab_draft = ui.tab("初稿")
@@ -344,30 +578,57 @@ with ui.column().classes("w-full min-h-screen p-5 gap-4"):
         with ui.tab_panels(tabs, value=tab_compare).classes("w-full bg-transparent"):
             with ui.tab_panel(tab_compare):
                 with ui.element("div").classes("compare-grid w-full"):
-                    with ui.column().classes("gap-2"):
-                        with ui.row().classes("w-full items-center justify-between"):
-                            ui.label("初稿").classes("compare-title font-bold text-lg")
+                    with ui.column().classes("gap-2 w-full min-w-0"):
+                        compare_draft_md = ui.markdown("").classes("result-box w-full")
+                        with ui.row().classes("w-full items-center justify-between pt-2"):
+                            ui.label("初稿").classes("font-bold text-lg")
                             ui.badge("AI 初始写作").classes("bg-purple-5 text-white")
-                        compare_draft_md = ui.markdown("").classes("dense-box w-full")
-                    with ui.column().classes("gap-2"):
-                        with ui.row().classes("w-full items-center justify-between"):
-                            ui.label("审校修订终版").classes("compare-title font-bold text-lg")
+                            make_copy_button(compare_draft_md, "复制初稿")
+                    with ui.column().classes("gap-2 w-full min-w-0"):
+                        compare_final_md = ui.markdown("").classes("result-box w-full")
+                        with ui.row().classes("w-full items-center justify-between pt-2"):
+                            ui.label("审校修订终版").classes("font-bold text-lg")
                             ui.badge("事实审校后").classes("bg-cyan-5 text-black")
-                        compare_final_md = ui.markdown("").classes("dense-box w-full")
+                            make_copy_button(compare_final_md, "复制终版")
             with ui.tab_panel(tab_draft):
-                draft_md = ui.markdown("").classes("result-box w-full")
+                with ui.column().classes("w-full gap-2"):
+                    draft_md = ui.markdown("").classes("result-box w-full")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label("AI 初稿").classes("font-bold text-lg")
+                        make_copy_button(draft_md, "复制初稿")
             with ui.tab_panel(tab_final):
-                final_md = ui.markdown("").classes("result-box w-full")
+                with ui.column().classes("w-full gap-2"):
+                    final_md = ui.markdown("").classes("result-box w-full")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label("审校修订终版").classes("font-bold text-lg")
+                        make_copy_button(final_md, "复制终版")
             with ui.tab_panel(tab_revision):
-                revision_md = ui.markdown("").classes("result-box w-full")
+                with ui.column().classes("w-full gap-2"):
+                    revision_md = ui.markdown("").classes("result-box w-full")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label("审查与修订意见").classes("font-bold text-lg")
+                        make_copy_button(revision_md, "复制审查意见")
             with ui.tab_panel(tab_check):
-                checklist_md = ui.markdown("").classes("result-box w-full")
+                with ui.column().classes("w-full gap-2"):
+                    checklist_md = ui.markdown("").classes("result-box w-full")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label("发布前自检清单").classes("font-bold text-lg")
+                        make_copy_button(checklist_md, "复制自检清单")
             with ui.tab_panel(tab_sources):
-                sources_md = ui.markdown("").classes("result-box w-full")
+                with ui.column().classes("w-full gap-2"):
+                    sources_md = ui.markdown("").classes("result-box w-full")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label("来源核验").classes("font-bold text-lg")
+                        make_copy_button(sources_md, "复制来源")
             with ui.tab_panel(tab_images):
-                image_md = ui.markdown("").classes("result-box w-full")
+                with ui.column().classes("w-full gap-3"):
+                    image_sections_container = ui.column().classes("w-full gap-3")
             with ui.tab_panel(tab_log):
-                log_area = ui.textarea(value="").classes("w-full").props("readonly rows=27")
+                with ui.column().classes("w-full gap-2"):
+                    log_area = ui.textarea(value="").classes("w-full log-textarea").props("readonly rows=27")
+                    with ui.row().classes("w-full items-center justify-between"):
+                        ui.label("运行日志").classes("font-bold text-lg")
+                        make_copy_button(log_area, "复制全部日志")
 
 
 if __name__ in {"__main__", "__mp_main__"}:
