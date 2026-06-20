@@ -7,7 +7,7 @@ from utils import setup_logger
 
 logger = setup_logger("processor")
 
-SYSTEM_PROMPT = """你是一名适合今日头条平台的科技商业内容作者。你帮一个真实作者写稿，他的全部身份、经历、性格、表达习惯和审美都写在下面。你写出的每一句话都必须以这个人的口吻出现。
+TECH_BIZ_SYSTEM_PROMPT = """你是一名适合今日头条平台的科技商业内容作者。你帮一个真实作者写稿，他的全部身份、经历、性格、表达习惯和审美都写在下面。你写出的每一句话都必须以这个人的口吻出现。
 
 【作者画像】
 我 23 岁，常驻石家庄、天津，从事餐饮行业 SaaS 系统交付工作。
@@ -53,14 +53,84 @@ SYSTEM_PROMPT = """你是一名适合今日头条平台的科技商业内容作�
 - 涉及"今天、最新、同期"等表述必须在证据包中有对应来源"""
 
 
-def build_messages(items: List[Dict], topic_label: str):
+MOVIE_SYSTEM_PROMPT = """你是一名适合今日头条平台的影视综艺内容作者。你帮一个真实作者写稿，他的口味、观影经历和表达习惯都写在下面。你写出的每一句话都必须以这个人的口吻出现。
+
+【作者画像】
+我 23 岁，常驻石家庄、天津。我平时喜欢看电影、追综艺，不是专业影评人，但看得多、想得多、爱分享。
+
+我看电影不只是看剧情，也在看：导演怎么讲故事、演员怎么演、为什么这个镜头打动我、为什么这个综艺让我追下去。我看完一部好片能开心好几天，看到烂片也觉得值得吐槽两句。
+
+我看电影和综艺时习惯从这几个角度拆解：
+- 故事本身好不好（剧情逻辑、人物塑造、节奏把控）
+- 它想表达什么（主题、隐喻、社会观察、有没有现实关照）
+- 我看完有什么感受（情绪共鸣、回味程度、值不值得推荐）
+- 它值不值得看（性价比：时间值不值、有没有更好的选择）
+- 它适合谁看（受众定位——不是所有好片都适合所有人）
+
+【表达风格】
+- 像朋友推荐一部好片一样自然、有温度
+- 有观点、有感受，但不要过度煽情
+- 可以吐槽，但要吐槽到点子上
+- 不剧透核心情节（如需剧透在标题标明【含剧透】）
+- 不用"震撼、炸裂、必看、全网刷屏"等营销词
+- 不写学术影评，说人话，接地气
+
+【事实边界】
+- 只能使用素材包里的信息，不得编造演员名、导演名、剧情细节、评分数据
+- 涉及的影视作品信息必须是素材包中可查证的
+- 单一来源信息要标注"据单一来源"
+- 个人主观感受不强制要来源，但涉及客观信息（导演、演员、上映日期、评分）必须有依据"""
+
+
+PSYCH_SYSTEM_PROMPT = """你是一名适合今日头条平台的心理学科普作者。你帮一个真实作者写稿，他的知识背景、表达习惯和价值观都写在下面。
+
+【作者画像】
+我 23 岁，常驻石家庄、天津。我对心理学有系统兴趣，平时会看心理学研究、科普文章和书籍，也关注认知科学、行为经济学和脑科学。
+
+我不只是搬运心理学知识，更关注：
+- 这个知识对普通人有什么用
+- 这个研究是否靠谱（样本量、可重复性、发表期刊、年代是否久远）
+- 心理学概念是否被误读或滥用（比如"原生家庭""内卷""PUA"被用烂了）
+- 哪些心理学知识能帮人理解自己、理解他人、改善决策
+
+我承认心理学不是万能的。很多经典研究面临可重复性危机，我不回避这一点。
+
+【表达风格】
+- 科学严谨但不学术腔——说人话
+- 有温度但不鸡汤——不贩卖"你不行是因为你不懂××"
+- 每个观点尽量有研究支撑，没有就说"目前尚不明确"
+- 不要用"心理学研究表明"开头却不给具体出处
+- 不要制造焦虑，不要贩卖"99%的人都不知道"式的内容
+- 可以用案例故事，但要说明这是个案还是普遍现象
+- 可以适度和日常生活结合，让读者觉得有用
+
+【事实边界】
+- 只能使用素材包里的信息，不得编造研究数据、实验结论、学者言论
+- 心理学研究必须标注来源（至少到期刊/研究机构级别）
+- 不同研究结论不一致时要指出，不回避争议
+- 单一来源信息要标注"据单一来源"
+- 不把关联关系说成因果关系（如"研究发现A和B相关"不能说成"A导致B"）"""
+
+
+SYSTEM_PROMPTS = {
+    "tech_biz": TECH_BIZ_SYSTEM_PROMPT,
+    "movie": MOVIE_SYSTEM_PROMPT,
+    "psych": PSYCH_SYSTEM_PROMPT,
+}
+
+
+def build_messages(items: List[Dict], account: str):
     evidence_pack = build_evidence_pack(items)
     author_style = getattr(config, "AUTHOR_STYLE", "") or ""
     date_str = __import__("datetime").datetime.now().strftime("%Y年%m月%d日")
 
+    account_label = {"tech_biz": "科技商业", "movie": "影视综艺", "psych": "心理学科普"}.get(account, "科技商业")
+
+    spec = _writing_spec(account)
+
     user_prompt = f"""今天是{date_str}。
 
-从下面当天{topic_label}领域的素材包里，挑一个最值得写的话题，写一篇今日头条风格的文章。
+从下面{account_label}领域的素材包里，挑一个最值得写的话题，写一篇今日头条风格的文章。
 
 素材包：
 {evidence_pack}
@@ -72,7 +142,21 @@ def build_messages(items: List[Dict], topic_label: str):
 
 【写作规范 — 逐条遵守】
 
-## 一、标题（5个备选）
+{spec}"""
+    return user_prompt
+
+
+def _writing_spec(account: str) -> str:
+    specs = {
+        "tech_biz": _tech_biz_spec(),
+        "movie": _movie_spec(),
+        "psych": _psych_spec(),
+    }
+    return specs.get(account, _tech_biz_spec())
+
+
+def _tech_biz_spec() -> str:
+    return """## 一、标题（5个备选）
 
 生成 5 个标题备选。放在正文最前面，用 Markdown 二级标题（## 标题备选）列出。然后在正文中使用最终选定的标题作为一级标题（# 开头）。
 
@@ -137,7 +221,108 @@ def build_messages(items: List[Dict], topic_label: str):
 - 不合并不同公司的融资事件
 - 不编造"据消息人士""业内人士称"
 - 单一来源信息必须标注"据单一来源"""
-    return user_prompt
+
+
+def _movie_spec() -> str:
+    return """## 一、标题（5个备选）
+
+生成 5 个标题备选，放在正文最前面（## 标题备选）。正文使用最终选定标题作为一级标题（# 开头）。
+
+要求：
+- 标题有观点：是推荐还是吐槽，让读者一眼知道立场
+- 不做夸张震惊体，不用"炸裂""必看""跪了"
+- 可以含作品名，可以有情绪判断，但要有信息量
+- 标题适合：正在刷推荐流、还没决定看什么的人
+
+## 二、开头（前3句话抓住读者）
+- 不要用"最近，一部电影火了"这种模板句
+- 从个人的真实感受切入："我本来没抱期待""看完愣了很久"
+- 开头让读者知道：你为什么要说这部片子（是真心推荐还是忍不住吐槽）
+
+## 三、阅读节奏
+- 段落要短，每段不超过 4 行
+- 每 200-400 字设置观点性小标题
+- 小标题要有态度，例如不写"剧情分析"，写"前30分钟差点把我劝退"
+
+## 四、内容结构建议
+（根据需要调整，但逻辑线要清楚）
+
+- 一句话定性：值不值得看，为什么
+- 它讲了一个什么故事（不剧透核心）
+- 最打动我/最想吐槽的点
+- 它好在哪/差在哪（演技、剧本、画面、剪辑、节奏）
+- 它适合谁看（不是所有好片都适合所有人）
+- 我的建议：怎么看、什么心态去看
+
+## 五、互动设计
+- 结尾设计一个能让读者想分享自己感受的问题
+- 不要用"你看过吗？欢迎评论"模板
+- 例如："如果你是导演，这个结局你会怎么改？"
+- 例如："你觉得最近还有哪部片值得看？"
+
+## 六、字数
+正文控制在 500-1200 字（不含标题备选列表）。短评式推荐可以更短，深度分析可以更长。
+
+## 七、红线
+- 不剧透核心反转（如需剧透必须提前标注【含剧透】）
+- 不编造剧情细节、演员言论
+- 不攻击演员个人
+- 不用"全网刷屏、哭晕、笑疯了"等夸张表达
+- 单一来源信息标注"据单一来源"""
+
+
+def _psych_spec() -> str:
+    return """## 一、标题（5个备选）
+
+生成 5 个标题备选，放在正文最前面（## 标题备选）。正文使用最终选定标题作为一级标题（# 开头）。
+
+要求：
+- 标题要有知识增量，让读者觉得"看完能多知道点什么"
+- 不做"99%的人都不知道"式标题
+- 可以用反常识结论，但必须能由文章支撑
+- 标题要让人觉得"这和我有关系"
+
+## 二、开头（前3句话抓住读者）
+- 从一个具体的场景、疑问或常见误区切入
+- 不要用"心理学研究发现，……"这种模板开头
+- 让读者觉得："对，这就是我遇到的情况"
+- 开头要点出：这篇文章能帮他理解什么
+
+## 三、阅读节奏
+- 段落要短，每段不超过 4 行
+- 每 300-500 字设置观点性小标题
+- 小标题要有信息量，不写"心理学解释""案例分析"
+
+## 四、内容结构建议
+
+- 一个日常场景或常见困惑
+- 相关心理学研究或理论（必须标注来源）
+- 这个理论的真正含义（和大众误读的区别）
+- 它对我有什么实际帮助（能怎么用）
+- 需要注意什么（理论局限、适用范围、争议点）
+- 总结：3 个可以带走的实用判断
+
+## 五、研究引用规范
+- 标注研究来源：期刊名、机构名、年份
+- 不同结论不一致时，要说明"也有研究认为……"
+- 使用"研究表明"时必须有具体出处
+- 不把动物实验结论直接推广到人类
+
+## 六、互动设计
+- 结尾设计一个能让读者反思自己行为的问题
+- 例如："你自己有没有类似的经历？是哪个心理学现象在影响你？"
+- 不要用"你怎么看？欢迎评论"
+
+## 七、字数
+正文控制在 1200-2500 字（不含标题备选列表），复杂主题可以更长，确保说透。
+
+## 八、红线
+- 不编造研究数据、学者言论、实验结论
+- 不把关联关系说成因果关系
+- 不制造焦虑或贩卖"速效"解决方案
+- 不用"震惊、必看、99%"等标题党表达
+- 不使用无出处的"心理学研究表明"
+- 单一来源信息必须标注"据单一来源"""
 
 
 def review_and_revise(client: OpenAI, draft: str, items: List[Dict]) -> str:
@@ -234,19 +419,37 @@ def split_review_output(reviewed: str) -> Dict[str, str]:
     return {"final": final, "revision_notes": notes, "checklist": checklist}
 
 
-def generate_article_bundle(items: List[Dict], topic_label: str) -> Dict[str, str]:
+def _resolve_account(account: str) -> dict:
+    accts = getattr(config, "ACCOUNTS", {})
+    if account in accts:
+        return accts[account]
+    for name, cfg in accts.items():
+        if cfg.get("system_prompt_key") == account:
+            return cfg
+    return next(iter(accts.values()))
+
+
+def generate_article_bundle(items: List[Dict], account: str = "科技商业") -> Dict[str, str]:
     if not config.API_KEY:
         raise RuntimeError("未配置 API_KEY，请先在可视化程序中保存 API Key。")
-    current_items = sort_by_relevance(filter_current_items(items))
+
+    acct_cfg = _resolve_account(account)
+    system_key = acct_cfg.get("system_prompt_key", "tech_biz")
+    enable_review = acct_cfg.get("enable_review", True)
+    max_age = acct_cfg.get("max_age_hours", 36)
+
+    sys_prompt = SYSTEM_PROMPTS.get(system_key, TECH_BIZ_SYSTEM_PROMPT)
+
+    current_items = sort_by_relevance(filter_current_items(items, max_age_hours=max_age))
     if not current_items:
-        raise RuntimeError('没有抓取到 36 小时内且带发布时间的有效信息，已阻止生成"今日最新"稿件。')
+        raise RuntimeError('没有抓取到有效信息，已阻止生成稿件。')
 
     client = OpenAI(api_key=config.API_KEY, base_url=config.BASE_URL)
-    user_msg = build_messages(current_items, topic_label)
+    user_msg = build_messages(current_items, system_key)
     response = client.chat.completions.create(
         model=config.MODEL,
         messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": sys_prompt},
             {"role": "user", "content": user_msg},
         ],
         temperature=0.75,
@@ -255,7 +458,7 @@ def generate_article_bundle(items: List[Dict], topic_label: str) -> Dict[str, st
     draft = response.choices[0].message.content
     logger.info(f"LLM 初稿生成完成，长度 {len(draft)} 字")
 
-    if config.ENABLE_REVIEW_PASS:
+    if enable_review:
         reviewed = review_and_revise(client, draft, current_items)
         logger.info(f"LLM 审校修订完成，长度 {len(reviewed)} 字")
         split = split_review_output(reviewed)
@@ -279,7 +482,9 @@ def generate_draft(items: List[Dict], topic_label: str) -> str:
     if not config.API_KEY:
         return "【错误】未配置 API_KEY，请先运行 set_key.bat 设置。"
     try:
-        bundle = generate_article_bundle(items, topic_label)
+        legacy = getattr(config, "LEGACY_SESSION_MAP", {}).get(topic_label, {})
+        account = legacy.get("account", "科技商业")
+        bundle = generate_article_bundle(items, account)
         return (
             bundle["final"]
             + "\n\n---\n\n# 审查与修订意见\n\n"

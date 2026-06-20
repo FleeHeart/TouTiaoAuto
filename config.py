@@ -42,51 +42,71 @@ def reload_settings():
     globals()["ENABLE_REVIEW_PASS"] = os.getenv("ENABLE_REVIEW_PASS", "true").lower() == "true"
 
 TECH_SOURCES = {
-    "36kr": {
-        "type": "rss",
-        "url": "https://36kr.com/feed",
-    },
-    "huxiu": {
-        "type": "rss",
-        "url": "https://feedx.net/rss/huxiu.xml",
-    },
-    "tmtpost": {
-        "type": "rss",
-        "url": "https://www.tmtpost.com/rss",
-    },
-    "sspai": {
-        "type": "rss",
-        "url": "https://sspai.com/feed",
-    },
-    "hackernews": {
-        "type": "rss",
-        "url": "https://news.ycombinator.com/rss",
-    },
-    "techcrunch": {
-        "type": "rss",
-        "url": "https://techcrunch.com/feed/",
-    },
+    "36kr": {"type": "rss", "url": "https://36kr.com/feed"},
+    "huxiu": {"type": "rss", "url": "https://feedx.net/rss/huxiu.xml"},
+    "tmtpost": {"type": "rss", "url": "https://www.tmtpost.com/rss"},
+    "sspai": {"type": "rss", "url": "https://sspai.com/feed"},
+    "hackernews": {"type": "rss", "url": "https://news.ycombinator.com/rss"},
+    "techcrunch": {"type": "rss", "url": "https://techcrunch.com/feed/"},
 }
 
 BIZ_SOURCES = {
-    "36kr_biz": {
-        "type": "rss",
-        "url": "https://36kr.com/feed",
+    "36kr_biz": {"type": "rss", "url": "https://36kr.com/feed"},
+    "chinanews_finance": {"type": "rss", "url": "https://www.chinanews.com.cn/rss/finance.xml"},
+    "wallstreetcn": {"type": "rss", "url": "https://dedicated.wallstreetcn.com/rss.xml"},
+    "thepaper": {"type": "rss", "url": "https://plink.anyfeeder.com/thepaper"},
+    "jiemian": {"type": "rss", "url": "https://plink.anyfeeder.com/jiemian/news"},
+}
+
+MOVIE_SOURCES = {
+    "douban_movie": {"type": "rss", "url": "https://feedx.net/rss/douban_movie.xml"},
+    "netease_ent": {"type": "rss", "url": "https://www.163.com/rss/ent.xml"},
+    "sina_ent": {"type": "rss", "url": "https://feedx.net/rss/sina_ent.xml"},
+    "zhihu_daily": {"type": "rss", "url": "https://plink.anyfeeder.com/zhihu/daily"},
+}
+
+PSYCH_SOURCES = {
+    "guokr": {"type": "rss", "url": "https://www.guokr.com/rss"},
+    "huanqiukexue": {"type": "rss", "url": "https://feedx.net/rss/huanqiukexue.xml"},
+    "sciencenet": {"type": "rss", "url": "https://www.sciencenet.cn/xml/rss.xml"},
+    "sspai": {"type": "rss", "url": "https://sspai.com/feed"},
+}
+
+ACCOUNTS = {
+    "科技商业": {
+        "sources": TECH_SOURCES,
+        "biz_sources": BIZ_SOURCES,
+        "system_prompt_key": "tech_biz",
+        "image_prompt_key": "tech_biz",
+        "enable_review": True,
+        "feishu_title": "🌅 科技商业头条",
+        "max_age_hours": 36,
+        "require_published_time": True,
     },
-    "chinanews_finance": {
-        "type": "rss",
-        "url": "https://www.chinanews.com.cn/rss/finance.xml",
+    "影评综艺": {
+        "sources": MOVIE_SOURCES,
+        "biz_sources": None,
+        "system_prompt_key": "movie",
+        "image_prompt_key": "movie",
+        "enable_review": False,
+        "feishu_title": "🎬 影评综艺推荐",
+        "max_age_hours": 72,
+        "require_published_time": False,
     },
-    "wallstreetcn": {
-        "type": "rss",
-        "url": "https://dedicated.wallstreetcn.com/rss.xml",
+    "心理科普": {
+        "sources": PSYCH_SOURCES,
+        "biz_sources": None,
+        "system_prompt_key": "psych",
+        "image_prompt_key": "psych",
+        "enable_review": True,
+        "feishu_title": "🧠 心理学科普",
+        "max_age_hours": 72,
+        "require_published_time": False,
     },
-    "thepaper": {
-        "type": "rss",
-        "url": "https://plink.anyfeeder.com/thepaper",
-    },
-    "jiemian": {
-        "type": "rss",
-        "url": "https://plink.anyfeeder.com/jiemian/news",
-    },
+}
+
+# Keep legacy mapping for morning.py / evening.py backward compat
+LEGACY_SESSION_MAP = {
+    "科技": {"account": "科技商业", "sources_key": "sources"},
+    "商业": {"account": "科技商业", "sources_key": "biz_sources"},
 }

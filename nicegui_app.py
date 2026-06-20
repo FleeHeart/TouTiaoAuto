@@ -9,7 +9,7 @@ from nicegui import ui
 
 import config
 from deduper import deduplicate
-from fetcher import fetch_biz_news, fetch_tech_news
+from fetcher import fetch_account_news
 from image_prompt import generate_image_prompts
 from notifier import send_feishu
 from processor import generate_article_bundle
@@ -43,9 +43,9 @@ def write_env(updates):
     ENV_PATH.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
-def save_outputs(topic, bundle, image_prompts):
+def save_outputs(account, bundle, image_prompts):
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    out_dir = OUTPUT_DIR / f"{ts}_{topic}"
+    out_dir = OUTPUT_DIR / f"{ts}_{account}"
     out_dir.mkdir(parents=True, exist_ok=True)
     files = {
         "01_初稿.md": bundle["draft"],
@@ -424,15 +424,17 @@ def save_config(notify=True):
 
 
 def generation_job(options):
-    topic = options["topic"]
-    items = fetch_tech_news() if topic == "科技" else fetch_biz_news()
+    account = options["account"]
+    items = fetch_account_news(account)
     items = deduplicate(items)
-    bundle = generate_article_bundle(items, topic)
-    image_prompts = generate_image_prompts(bundle["final"]) if options["make_images"] else ""
-    out_dir, combined = save_outputs(topic, bundle, image_prompts)
+    bundle = generate_article_bundle(items, account)
+    image_prompts = generate_image_prompts(bundle["final"], account) if options["make_images"] else ""
+    out_dir, combined = save_outputs(account, bundle, image_prompts)
     feishu_result = None
     if options["send_feishu"]:
-        feishu_result = send_feishu(combined, f"{topic}头条草稿")
+        accts = getattr(config, "ACCOUNTS", {})
+        feishu_title = accts.get(account, {}).get("feishu_title", f"{account}头条草稿")
+        feishu_result = send_feishu(combined, feishu_title)
     return {
         "items_count": len(items),
         "bundle": bundle,
@@ -461,11 +463,11 @@ async def start_generation():
     image_sections_container.clear()
 
     options = {
-        "topic": topic.value,
+        "account": account.value,
         "make_images": bool(make_images.value),
         "send_feishu": bool(send_to_feishu.value),
     }
-    log(f"开始生成：{options['topic']}版块")
+    log(f"开始生成：{account.value}")
     try:
         result = await asyncio.to_thread(generation_job, options)
         bundle = result["bundle"]
@@ -557,7 +559,11 @@ with ui.column().classes("page-wrap gap-4"):
 
         with ui.row().classes("toolbar-bar w-full items-center justify-between p-3 gap-4"):
             with ui.row().classes("items-center gap-5"):
-                topic = ui.radio(["科技", "商业"], value="科技").props("inline dense")
+                account = ui.select(
+                    ["科技商业", "影评综艺", "心理科普"],
+                    value="科技商业",
+                    label="账号",
+                ).classes("w-40")
                 make_images = ui.checkbox("封面与配图建议", value=True)
                 send_to_feishu = ui.checkbox("推送飞书", value=bool(cfg.get("FEISHU_WEBHOOK", "")))
             with ui.row().classes("items-center gap-2"):

@@ -3,7 +3,7 @@ import requests
 from bs4 import BeautifulSoup
 from datetime import datetime, timezone
 from typing import List, Dict
-from config import TECH_SOURCES, BIZ_SOURCES
+from config import TECH_SOURCES, BIZ_SOURCES, ACCOUNTS
 from utils import setup_logger
 
 logger = setup_logger("fetcher")
@@ -57,17 +57,29 @@ def fetch_source(source_key: str, source_cfg: Dict) -> List[Dict]:
     return []
 
 
-def fetch_tech_news() -> List[Dict]:
+def fetch_sources(sources_dict: Dict[str, Dict]) -> List[Dict]:
     all_items = []
-    for key, cfg in TECH_SOURCES.items():
+    for key, cfg in sources_dict.items():
         items = fetch_source(key, cfg)
         all_items.extend(items)
     return all_items
+
+
+def fetch_account_news(account: str) -> List[Dict]:
+    accts = ACCOUNTS
+    cfg = accts.get(account, {})
+    sources = cfg.get("sources", {})
+    items = fetch_sources(sources)
+    # If account has biz_sources (科技商业), also fetch those
+    biz = cfg.get("biz_sources")
+    if biz:
+        items.extend(fetch_sources(biz))
+    return items
+
+
+def fetch_tech_news() -> List[Dict]:
+    return fetch_sources(TECH_SOURCES)
 
 
 def fetch_biz_news() -> List[Dict]:
-    all_items = []
-    for key, cfg in BIZ_SOURCES.items():
-        items = fetch_source(key, cfg)
-        all_items.extend(items)
-    return all_items
+    return fetch_sources(BIZ_SOURCES)
