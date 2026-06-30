@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 echo.
 echo ========================================
-echo    TouTiaoAuto - Initial Setup
+echo    AutoLayout - Initial Setup
 echo ========================================
 echo.
 echo [1/4] Creating virtual environment...

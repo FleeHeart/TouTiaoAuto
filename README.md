@@ -1,6 +1,6 @@
-# TouTiaoAuto
+# AutoLayout
 
-TouTiaoAuto 是一个面向今日头条图文创作的本地辅助工具。支持多账号内容生成，包含：
+AutoLayout 是一个面向图文创作的本地辅助工具。支持多账号内容生成，包含：
 
 - 🌅 **科技商业** — 抓取科技/商业 RSS，生成观点型分析文章
 - 🎬 **影评综艺** — 抓取影视综艺 RSS，生成推荐/吐槽式短评
@@ -23,7 +23,7 @@ TouTiaoAuto 是一个面向今日头条图文创作的本地辅助工具。支�
 ## 项目结构
 
 ```text
-TouTiaoAuto/
+AutoLayout/
 ├── nicegui_app.py        # NiceGUI 可视化主程序（唯一入口）
 ├── processor.py          # 文章生成与二次审校（3 套人设+写作规范）
 ├── image_prompt.py       # 封面与配图建议生成（3 套视觉风格）
@@ -48,7 +48,7 @@ TouTiaoAuto/
 建议使用 Python 3.10+。
 
 ```bat
-cd /d D:\项目\TouTiaoAuto
+cd /d D:\项目\AutoLayout
 python -m venv venv
 call venv\Scripts\activate.bat
 pip install -r requirements.txt

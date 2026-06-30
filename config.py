@@ -42,65 +42,121 @@ def reload_settings():
     globals()["ENABLE_REVIEW_PASS"] = os.getenv("ENABLE_REVIEW_PASS", "true").lower() == "true"
 
 TECH_SOURCES = {
-    "36kr": {"type": "rss", "url": "https://36kr.com/feed"},
-    "huxiu": {"type": "rss", "url": "https://feedx.net/rss/huxiu.xml"},
-    "tmtpost": {"type": "rss", "url": "https://www.tmtpost.com/rss"},
-    "sspai": {"type": "rss", "url": "https://sspai.com/feed"},
-    "hackernews": {"type": "rss", "url": "https://news.ycombinator.com/rss"},
-    "techcrunch": {"type": "rss", "url": "https://techcrunch.com/feed/"},
+    "36kr": {"type": "rss", "url": "https://36kr.com/feed", "max_items": 40},
+    "tmtpost": {"type": "rss", "url": "https://www.tmtpost.com/rss", "max_items": 40},
+    "sspai": {"type": "rss", "url": "https://sspai.com/feed", "max_items": 30},
+    "techcrunch": {"type": "rss", "url": "https://techcrunch.com/feed/", "max_items": 30},
+    "ifanr": {"type": "rss", "url": "https://www.ifanr.com/feed", "max_items": 30},
+    "ithome": {"type": "rss", "url": "https://www.ithome.com/rss/", "max_items": 50},
+    "oschina": {"type": "rss", "url": "https://www.oschina.net/news/rss", "max_items": 40},
+    "solidot": {"type": "rss", "url": "https://www.solidot.org/index.rss", "max_items": 30},
+    "infoq": {"type": "rss", "url": "https://www.infoq.cn/feed", "max_items": 30},
+    "pingwest": {"type": "rss", "url": "https://www.pingwest.com/feed", "timeout": 6},
+    "geekpark": {"type": "rss", "url": "https://www.geekpark.net/rss", "timeout": 6},
+    "zhihu_hot": {"type": "rss", "url": "https://rsshub.app/zhihu/hotlist", "timeout": 6},
 }
 
 BIZ_SOURCES = {
-    "36kr_biz": {"type": "rss", "url": "https://36kr.com/feed"},
-    "chinanews_finance": {"type": "rss", "url": "https://www.chinanews.com.cn/rss/finance.xml"},
-    "wallstreetcn": {"type": "rss", "url": "https://dedicated.wallstreetcn.com/rss.xml"},
-    "thepaper": {"type": "rss", "url": "https://plink.anyfeeder.com/thepaper"},
-    "jiemian": {"type": "rss", "url": "https://plink.anyfeeder.com/jiemian/news"},
+    "36kr_biz": {"type": "rss", "url": "https://36kr.com/feed", "max_items": 40},
+    "chinanews_finance": {"type": "rss", "url": "https://www.chinanews.com.cn/rss/finance.xml", "max_items": 40},
+    "wallstreetcn": {"type": "rss", "url": "https://dedicated.wallstreetcn.com/rss.xml", "max_items": 40},
+    "thepaper": {"type": "rss", "url": "https://plink.anyfeeder.com/thepaper", "max_items": 40},
+    "jiemian": {"type": "rss", "url": "https://plink.anyfeeder.com/jiemian/news", "max_items": 30},
 }
 
 MOVIE_SOURCES = {
-    "douban_movie": {"type": "rss", "url": "https://feedx.net/rss/douban_movie.xml"},
-    "netease_ent": {"type": "rss", "url": "https://www.163.com/rss/ent.xml"},
-    "sina_ent": {"type": "rss", "url": "https://feedx.net/rss/sina_ent.xml"},
+    "douban_hot": {"type": "rss", "url": "https://rsshub.rssforever.com/douban/list/movie_real_time_hotest"},
+    "sina_film": {"type": "rss", "url": "http://rss.sina.com.cn/ent/film/focus7.xml"},
+    "sina_ent": {"type": "rss", "url": "http://rss.sina.com.cn/ent/hot_roll.xml"},
     "zhihu_daily": {"type": "rss", "url": "https://plink.anyfeeder.com/zhihu/daily"},
 }
 
 PSYCH_SOURCES = {
-    "guokr": {"type": "rss", "url": "https://www.guokr.com/rss"},
-    "huanqiukexue": {"type": "rss", "url": "https://feedx.net/rss/huanqiukexue.xml"},
-    "sciencenet": {"type": "rss", "url": "https://www.sciencenet.cn/xml/rss.xml"},
+    "huanqiukexue": {"type": "rss", "url": "https://www.huanqiukexue.com/feed/"},
+    "sciencenet": {"type": "rss", "url": "https://www.sciencenet.cn/xml/news-0.aspx"},
     "sspai": {"type": "rss", "url": "https://sspai.com/feed"},
+    "thepaper_science": {"type": "rss", "url": "https://plink.anyfeeder.com/thepaper"},
+}
+
+HOT_SOURCES = {
+    "chinanews_scroll": {"type": "rss", "url": "https://www.chinanews.com.cn/rss/scroll-news.xml", "max_items": 40},
+    "chinanews_world": {"type": "rss", "url": "https://www.chinanews.com.cn/rss/world.xml", "max_items": 30},
+    "chinanews_sports": {"type": "rss", "url": "https://www.chinanews.com.cn/rss/sports.xml", "max_items": 30},
+    "sina_news": {"type": "rss", "url": "http://rss.sina.com.cn/news/marquee/ddt.xml", "max_items": 40},
+    "sina_world": {"type": "rss", "url": "http://rss.sina.com.cn/news/world/focus15.xml", "max_items": 30},
 }
 
 ACCOUNTS = {
-    "科技商业": {
-        "sources": TECH_SOURCES,
-        "biz_sources": BIZ_SOURCES,
-        "system_prompt_key": "tech_biz",
-        "image_prompt_key": "tech_biz",
+    "科技": {
+        "sources": {**TECH_SOURCES, **BIZ_SOURCES},
+        "system_prompt_key": "tech",
+        "image_prompt_key": "tech",
         "enable_review": True,
-        "feishu_title": "🌅 科技商业头条",
+        "feishu_title": "🌅 科技头条",
         "max_age_hours": 36,
         "require_published_time": True,
     },
-    "影评综艺": {
+    "商业": {
+        "sources": {**TECH_SOURCES, **BIZ_SOURCES},
+        "system_prompt_key": "biz",
+        "image_prompt_key": "biz",
+        "enable_review": True,
+        "feishu_title": "🌅 商业头条",
+        "max_age_hours": 36,
+        "require_published_time": True,
+    },
+    "影评": {
         "sources": MOVIE_SOURCES,
-        "biz_sources": None,
         "system_prompt_key": "movie",
         "image_prompt_key": "movie",
         "enable_review": False,
-        "feishu_title": "🎬 影评综艺推荐",
+        "feishu_title": "🎬 影评推荐",
+        "max_age_hours": 72,
+        "require_published_time": False,
+    },
+    "综艺": {
+        "sources": MOVIE_SOURCES,
+        "system_prompt_key": "variety",
+        "image_prompt_key": "variety",
+        "enable_review": False,
+        "feishu_title": "🎬 综艺推荐",
+        "max_age_hours": 72,
+        "require_published_time": False,
+    },
+    "娱乐热点": {
+        "sources": MOVIE_SOURCES,
+        "system_prompt_key": "ent_hot",
+        "image_prompt_key": "ent_hot",
+        "enable_review": True,
+        "feishu_title": "🎭 娱乐热点",
         "max_age_hours": 72,
         "require_published_time": False,
     },
     "心理科普": {
         "sources": PSYCH_SOURCES,
-        "biz_sources": None,
         "system_prompt_key": "psych",
         "image_prompt_key": "psych",
         "enable_review": True,
         "feishu_title": "🧠 心理学科普",
         "max_age_hours": 72,
+        "require_published_time": False,
+    },
+    "泛热点": {
+        "sources": HOT_SOURCES,
+        "system_prompt_key": "hot",
+        "image_prompt_key": "hot",
+        "enable_review": True,
+        "feishu_title": "🔥 泛热点话题",
+        "max_age_hours": 36,
+        "require_published_time": False,
+    },
+    "热点": {
+        "sources": HOT_SOURCES,
+        "system_prompt_key": "hot",
+        "image_prompt_key": "hot",
+        "enable_review": True,
+        "feishu_title": "🔥 泛热点话题",
+        "max_age_hours": 36,
         "require_published_time": False,
     },
 }
